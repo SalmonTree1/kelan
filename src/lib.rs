@@ -54,9 +54,45 @@ fn today_file_path() -> Result<String, Box<dyn Error>> {
     Ok(format!("{dir}/{date}.txt"))
 }
 
+fn print_all_notes -> Result<(), Box<dyn Error>> {
+    let dir = notes_dir?;
+    if fs::metadata(&dir).is_err() {
+        println!("Notes directory does not exist yet: {dir}");
+        return Ok(());
+    }
+
+    let mut entries = Vec::new();
+    for entry in fs::read_dir(&dir)? {
+        let entry = entry?;
+        if !entry.path().is_file() {
+            continue;
+        }
+        if let Some(name) = entry.file_name().to_str() {
+            entries.push(name.to_string());
+        }
+    }
+
+    entries.sort();
+
+    if entries.is_empty() {
+        println!("No notes found in {dir}.");
+        return Ok(());
+    }
+
+    for name in entries {
+        let path = format!("{dir}/{name}");
+        let contents = fs::read_to_string(&path)?;
+        println!("--- {name} ---");
+        println!("{}", contents.trim_end());
+        println!();
+    }
+
+    Ok(())
+} 
+
 fn print_month_calendar() -> Result<(), Box<dyn Error>> {
     let now = Local::now();
-    let year = now.year();
+    let year = now.year();/
     let month = now.month();
 
     let first_day = NaiveDate::from_ymd_opt(year, month, 1)
