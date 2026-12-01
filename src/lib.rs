@@ -24,14 +24,14 @@ fn print_weekly_board() -> Result<(), Box<dyn Error>> {
         Ok(contents) => {
             let trimmed = contents.trim();
             if trimmed.is_empty() {
-                println!("Weekly board is empty. Run `weekly` to set your goals.");
+                println!("Weekly board is empty. Run `kelan weekly` to set your goals.");
             } else {
                 println!("--- Weekly Vision Board ---");
                 println!("{trimmed}");
             }
         }
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            println!("No weekly board yet. Run `weekly` to create one.");
+            println!("No weekly board yet. Run `kelan weekly` to create one.");
         }
         Err(err) => return Err(err.into()),
     }
@@ -54,10 +54,11 @@ fn today_file_path() -> Result<String, Box<dyn Error>> {
     Ok(format!("{dir}/{date}.txt"))
 }
 
-fn print_all_notes -> Result<(), Box<dyn Error>> {
-    let dir = notes_dir?;
+fn print_note_names() -> Result<(), Box<dyn Error>> {
+    let dir = notes_dir()?;
+
     if fs::metadata(&dir).is_err() {
-        println!("Notes directory does not exist yet: {dir}");
+        println!("Notes directory does not exist yet: {dir}.");
         return Ok(());
     }
 
@@ -79,24 +80,21 @@ fn print_all_notes -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
+    println!("--- Notes ---");
     for name in entries {
-        let path = format!("{dir}/{name}");
-        let contents = fs::read_to_string(&path)?;
-        println!("--- {name} ---");
-        println!("{}", contents.trim_end());
-        println!();
+        println!("{name}");
     }
 
     Ok(())
-} 
+}
 
 fn print_month_calendar() -> Result<(), Box<dyn Error>> {
     let now = Local::now();
-    let year = now.year();/
+    let year = now.year();
     let month = now.month();
 
     let first_day = NaiveDate::from_ymd_opt(year, month, 1)
-        .ok_or("invalid calendar date")?;
+        .ok_or("Invalid calendar date.")?;
     let offset = first_day.weekday().num_days_from_sunday();
 
     let (next_year, next_month) = if month == 12 {
@@ -105,7 +103,7 @@ fn print_month_calendar() -> Result<(), Box<dyn Error>> {
         (year, month + 1)
     };
     let next_month_first = NaiveDate::from_ymd_opt(next_year, next_month, 1)
-        .ok_or("invalid next month date")?;
+        .ok_or("Invalid next month date.")?;
     let days_in_month = (next_month_first - Duration::days(1)).day();
 
     println!("{year}-{month:02}");
@@ -153,24 +151,28 @@ pub fn print_help() {
     "#;
     println!("{banner}");
     println!("USAGE:");
-    println!("  <program> [command] [arguments]");
+    println!("  kelan [command] [arguments]");
     println!();
     println!("COMMANDS:");
-    println!("  (none)             Show the welcome screen and weekly vision board");
-    println!("  read [file_name]   Print a note from ~/notes (defaults to today's note)");
-    println!("  append [text...]   Append to today's note (interactive multi-line mode if text omitted; blank line for paragraph spacing, 'done' to finish)");
-    println!("  weekly [text...]   Set/replace the weekly vision board (interactive multi-line mode if text omitted; 'done' to finish)");
-    println!("  help               Show this help message");
-    println!("  stats              Shows first entry and number of total entries");
+    println!("  (none)             Show the welcome screen and weekly vision board.");
+    println!("  read [file_name]   Print a note from ~/notes (defaults to today's note).");
+    println!("  append [text...]   Append to today's note (interactive multi-line mode if text omitted; 'done' to finish).");
+    println!("  weekly [text...]   Set or replace the weekly vision board (interactive multi-line mode if text omitted; 'done' to finish).");
+    println!("  list               List note file names in ~/notes.");
+    println!("  stats              Show the first entry, total entries, and current month calendar.");
+    println!("  help               Show this help message.");
     println!();
     println!("ENVIRONMENT:");
-    println!("  NOTES_DIR          Override default notes directory (~/notes)");
+    println!("  NOTES_DIR          Override default notes directory (~/notes).");
     println!();
     println!("EXAMPLES:");
-    println!("  cargo run");
-    println!("  cargo run -- read");
-    println!("  cargo run -- append");
-    println!("  cargo run -- weekly");
+    println!("  kelan");
+    println!("  kelan read");
+    println!("  kelan append \"Finished math problem set.\"");
+    println!("  kelan weekly \"Focus on exam prep.\"");
+    println!("  kelan list");
+    println!("  kelan stats");
+    println!("  kelan help");
 }
 
 pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
@@ -248,16 +250,19 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
                 Some(name) => name.as_str(),
                 None => "none",
             };
-            println!("First entry: {first_entry}");
-            println!("Number of entries: {number_of_entries}\n");
-            println!("Calendar: ");
-            print_month_calendar()?; 
+            println!("First entry: {first_entry}.");
+            println!("Number of entries: {number_of_entries}.\n");
+            println!("--- Calendar ---");
+            print_month_calendar()?;
         }
         "welcome" => {
             print_welcome()?;
         }
+        "list" => {
+            print_note_names()?;
+        }
         _ => {
-            return Err("Unknown command: run 'help' to see usage".into());
+            return Err("Unknown command: run 'kelan help' to see usage.".into());
         }
     }
 
@@ -273,7 +278,11 @@ pub struct Config {
 impl Config {
     pub fn build(args: &[String]) -> Result<Config, &'static str> {
         if args.len() < 2 {
-           return Ok(Config { command: String::from("welcome"), file_path: String::new(), text: None });
+            return Ok(Config {
+                command: String::from("welcome"),
+                file_path: String::new(),
+                text: None,
+            });
         }
 
         let command = args[1].clone();
@@ -339,7 +348,12 @@ impl Config {
                     text: None,
                 })
             }
-            _ => Err("Unknown command: run 'help' to see usage"),
+            "list" => Ok(Config {
+                command,
+                file_path: String::new(),
+                text: None,
+            }),
+            _ => Err("Unknown command: run 'kelan help' to see usage."),
         }
     }
 }
